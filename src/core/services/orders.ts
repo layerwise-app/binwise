@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { limits, reorder } from '~/config';
-import { method, type Context } from '../context';
+import { method, todayIn, type Context } from '../context';
+import { addDays, daysLate, isDay } from '../day';
 import { brokenConstraint, first, insertRows } from '../db';
 import { AppError } from '../errors';
 import * as f from '../fields';
@@ -99,33 +100,35 @@ export const orders = {
     }));
   }, { repeatable: true }),
 
-  list: method('staff', z.object({ status: z.enum(['all', 'open', ...orderStatuses]).default('all') }), (ctx, { status }) => ctx.db.all<{
-    id: string; number: number; status: OrderStatus; supplier: string; createdAt: number; sentAt: number | null; expectedAt: number | null; receivedAt: number | null;
-    createdBy: string; lines: number; value: number; receivedShare: number; late: number;
+  list: method('staff', z.object({ status: z.enum(['all', 'open', ...orderStatuses]).default('all') }), async (ctx, { status }) => {
+    const rows = await ctx.db.all<{
+    id: string; number: number; status: OrderStatus; supplier: string; createdAt: number; sentAt: number | null; expectedOn: string | null; receivedAt: number | null;
+    createdBy: string; lines: number; value: number; receivedShare: number;
   }>(
-    `SELECT o.id, o.number, o.status, s.name AS supplier, o.created_at AS createdAt, o.sent_at AS sentAt, o.expected_at AS expectedAt, o.received_at AS receivedAt, o.created_by AS createdBy,
+    `SELECT o.id, o.number, o.status, s.name AS supplier, o.created_at AS createdAt, o.sent_at AS sentAt, o.expected_on AS expectedOn, o.received_at AS receivedAt, o.created_by AS createdBy,
        count(ol.id) AS lines, coalesce(sum(ol.qty * ol.cost), 0) / 1000 AS value,
-       coalesce(sum(1.0 * ol.received / ol.qty) / count(ol.id), 0) AS receivedShare,
-       (o.status IN ('sent', 'partly') AND o.expected_at < ?) AS late
+       coalesce(sum(1.0 * ol.received / ol.qty) / count(ol.id), 0) AS receivedShare
      FROM purchase_order o JOIN supplier s ON s.id = o.supplier_id LEFT JOIN order_line ol ON ol.order_id = o.id
      WHERE o.workspace_id = ? ${status === 'all' ? '' : status === 'open' ? `AND o.status IN ('sent', 'partly')` : 'AND o.status = ?'}
      GROUP BY o.id ORDER BY o.number DESC LIMIT 500`,
-    [ctx.now(), ctx.workspaceId, ...(status === 'all' || status === 'open' ? [] : [status])]), { repeatable: true }),
+    [ctx.workspaceId, ...(status === 'all' || status === 'open' ? [] : [status])]);
+    const today = todayIn(ctx);
+    return rows.map((order) => ({ ...order, daysLate: daysLate(order, today) }));
+  }, { repeatable: true }),
 
   get: method('staff', z.object({ id: f.id }), async (ctx, { id }) => {
     const order = await first<{
-      id: string; number: number; status: OrderStatus; note: string; createdBy: string; createdAt: number; sentAt: number | null; expectedAt: number | null; receivedAt: number | null;
-      supplierId: string; supplier: string; supplierEmail: string; supplierPhone: string; leadDays: number; workspace: string; late: number;
+      id: string; number: number; status: OrderStatus; note: string; createdBy: string; createdAt: number; sentAt: number | null; expectedOn: string | null; receivedAt: number | null;
+      supplierId: string; supplier: string; supplierEmail: string; supplierPhone: string; leadDays: number; workspace: string;
     }>(ctx.db,
-      `SELECT o.id, o.number, o.status, o.note, o.created_by AS createdBy, o.created_at AS createdAt, o.sent_at AS sentAt, o.expected_at AS expectedAt, o.received_at AS receivedAt,
-         s.id AS supplierId, s.name AS supplier, s.email AS supplierEmail, s.phone AS supplierPhone, s.lead_days AS leadDays, w.name AS workspace,
-         (o.status IN ('sent', 'partly') AND o.expected_at < ?) AS late
-       FROM purchase_order o JOIN supplier s ON s.id = o.supplier_id JOIN workspace w ON w.id = o.workspace_id WHERE o.id = ? AND o.workspace_id = ?`, [ctx.now(), id, ctx.workspaceId]);
+      `SELECT o.id, o.number, o.status, o.note, o.created_by AS createdBy, o.created_at AS createdAt, o.sent_at AS sentAt, o.expected_on AS expectedOn, o.received_at AS receivedAt,
+         s.id AS supplierId, s.name AS supplier, s.email AS supplierEmail, s.phone AS supplierPhone, s.lead_days AS leadDays, w.name AS workspace
+       FROM purchase_order o JOIN supplier s ON s.id = o.supplier_id JOIN workspace w ON w.id = o.workspace_id WHERE o.id = ? AND o.workspace_id = ?`, [id, ctx.workspaceId]);
     if (!order) throw new AppError('not_found', 'This order isn\u2019t in this workspace.');
     const lines = await ctx.db.all<{ id: string; itemId: string; sku: string; name: string; unit: string; drawing: string; qty: number; received: number; cost: number; homeBinId: string | null; onHand: number }>(
       `SELECT ol.id, ol.item_id AS itemId, i.sku, i.name, i.unit, i.drawing, ol.qty, ol.received, ol.cost, i.home_bin_id AS homeBinId, i.on_hand AS onHand
        FROM order_line ol JOIN item i ON i.id = ol.item_id WHERE ol.order_id = ? AND ol.workspace_id = ? ORDER BY i.name COLLATE NOCASE`, [id, ctx.workspaceId]);
-    return { ...order, lines };
+    return { ...order, daysLate: daysLate(order, todayIn(ctx)), lines };
   }, { repeatable: true }),
 
   create: method('manager', z.object({ supplierId: f.id, lines: lineInput.default([]) }), async (ctx, input) => {
@@ -156,13 +159,13 @@ export const orders = {
     return { id: input.id };
   }),
 
-  markSent: method('manager', z.object({ id: f.id, expectedAt: z.number().int().positive().optional() }), async (ctx, input) => {
+  markSent: method('manager', z.object({ id: f.id, expectedOn: z.string().refine(isDay, 'Choose a day.').optional() }), async (ctx, input) => {
     const order = await requireOrder(ctx, input.id);
     const now = ctx.now();
     const rows = await ctx.db.all(
-      `UPDATE purchase_order SET status = 'sent', sent_at = ?, expected_at = ? WHERE id = ? AND workspace_id = ? AND status = 'draft'
+      `UPDATE purchase_order SET status = 'sent', sent_at = ?, expected_on = ? WHERE id = ? AND workspace_id = ? AND status = 'draft'
          AND EXISTS (SELECT 1 FROM order_line WHERE order_id = purchase_order.id) RETURNING id`,
-      [now, input.expectedAt ?? now + order.leadDays * 86_400_000, input.id, ctx.workspaceId]);
+      [now, input.expectedOn ?? addDays(todayIn(ctx), order.leadDays), input.id, ctx.workspaceId]);
     if (rows.length === 0) throw new AppError('conflict', order.status === 'draft' ? 'Add at least one line first.' : 'This order was already sent.');
     return { id: input.id };
   }),

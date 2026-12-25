@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { newRequestId, useAct, useCan, useClient, useRead } from '~/client/client';
+import { newRequestId, useAct, useCan, useClient, useDates, useRead } from '~/client/client';
 import { money, qty as csvQty, saveCsv } from '~/client/exports';
-import { daysFromNow, formatDay, plural } from '~/client/format';
+import { plural } from '~/client/format';
 import { Drawing } from '~/components/Drawing';
 import { Button } from '~/components/ui/button';
 import type { Output } from '~/core/api';
@@ -21,22 +21,23 @@ export default function Order({ id }: ScreenProps) {
 }
 
 function Detail({ order }: { order: OrderData }) {
+  const client = useClient();
+  const dates = useDates();
   const isManager = useCan('manager');
   const isDraft = order.status === 'draft';
   const isOpen = order.status === 'sent' || order.status === 'partly';
-  const late = order.late && order.expectedAt ? -daysFromNow(order.expectedAt) : 0;
   return (
     <Page
-      title={<><AppLink to='orders' className='no-print mb-1 block text-sm font-normal text-muted-foreground hover:underline'>Orders</AppLink>Order {order.number}<span className='ml-3 text-base font-normal text-muted-foreground'>{statusNames[order.status]}</span>{order.late ? <Signal className='ml-2 align-middle'>LATE</Signal> : null}</>}
+      title={<><AppLink to='orders' className='no-print mb-1 block text-sm font-normal text-muted-foreground hover:underline'>Orders</AppLink>Order {order.number}<span className='ml-3 text-base font-normal text-muted-foreground'>{statusNames[order.status]}</span>{order.daysLate > 0 ? <Signal className='ml-2 align-middle'>LATE</Signal> : null}</>}
       actions={<>
-        <Button variant='outline' onClick={() => saveCsv(`order-${order.number}`, ['SKU', 'Name', 'Ordered', 'Received', 'Unit', 'Unit cost'], order.lines.map((line) => [line.sku, line.name, csvQty(line.qty), csvQty(line.received), line.unit, money(line.cost)]))}>Export CSV</Button>
+        <Button variant='outline' onClick={() => saveCsv(client, `order-${order.number}`, ['SKU', 'Name', 'Ordered', 'Received', 'Unit', 'Unit cost'], order.lines.map((line) => [line.sku, line.name, csvQty(line.qty), csvQty(line.received), line.unit, money(line.cost)]))}>Export CSV</Button>
         <Button variant='outline' disabled={order.lines.length === 0} onClick={() => window.print()}>Print or save as PDF</Button>
       </>}
     >
       <dl className='mb-6 grid gap-x-8 gap-y-3 border-t border-rule-strong pt-3 text-sm sm:grid-cols-3 print:grid-cols-3'>
         <div><dt className='text-xs text-muted-foreground'>Supplier</dt><dd className='font-medium'>{order.supplier}</dd><dd className='text-muted-foreground'>{order.supplierEmail ? <a className={linkClass} href={`mailto:${order.supplierEmail}?subject=${encodeURIComponent(`Order ${order.number} from ${order.workspace}`)}`}>{order.supplierEmail}</a> : null}{order.supplierPhone ? <span className='block'>{order.supplierPhone}</span> : null}</dd></div>
-        <div><dt className='text-xs text-muted-foreground'>Ordered by</dt><dd className='font-medium'>{order.workspace}</dd><dd className='text-muted-foreground'>{order.createdBy}, {formatDay(order.sentAt ?? order.createdAt)}</dd></div>
-        <div><dt className='text-xs text-muted-foreground'>{order.receivedAt ? 'Received' : 'Expected'}</dt><dd className='font-medium'>{order.receivedAt ? formatDay(order.receivedAt) : order.expectedAt ? formatDay(order.expectedAt) : `${plural(order.leadDays, 'day')} after sending`}</dd>{late > 0 ? <dd className='text-muted-foreground'>{plural(late, 'day')} late</dd> : null}</div>
+        <div><dt className='text-xs text-muted-foreground'>Ordered by</dt><dd className='font-medium'>{order.workspace}</dd><dd className='text-muted-foreground'>{order.createdBy}, {dates.day(order.sentAt ?? order.createdAt)}</dd></div>
+        <div><dt className='text-xs text-muted-foreground'>{order.receivedAt ? 'Received' : 'Expected'}</dt><dd className='font-medium'>{order.receivedAt ? dates.day(order.receivedAt) : order.expectedOn ? dates.day(order.expectedOn) : `${plural(order.leadDays, 'day')} after sending`}</dd>{order.daysLate > 0 ? <dd className='text-muted-foreground'>{plural(order.daysLate, 'day')} late</dd> : null}</div>
       </dl>
       {isDraft && isManager ? <Draft order={order} /> : <Lines order={order} canReceive={isOpen} />}
     </Page>

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { useAct, useCan, useRead } from '~/client/client';
+import { useAct, useCan, useClient, useRead } from '~/client/client';
 import { saveCsv } from '~/client/exports';
 import { plural } from '~/client/format';
 import { Drawing } from '~/components/Drawing';
@@ -16,6 +16,7 @@ import { MapLegend, ShelfMap, type Spot } from '../ShelfMap';
 import { AppLink, Await, Count, Empty, Field, linkClass, Loading, Page, SectionTitle, Signal, StockTag, Tabs } from '../ui';
 
 export default function Shelves({ search }: ScreenProps) {
+  const client = useClient();
   const go = useAppNavigate();
   const isManager = useCan('manager');
   const { act, isBusy } = useAct();
@@ -64,7 +65,7 @@ export default function Shelves({ search }: ScreenProps) {
           toast('The map is saved.');
         }}>Save the map</Button>
       </> : <>
-        {bins.length > 0 ? <Button variant='outline' onClick={() => saveCsv('bins', ['Code', 'Name', 'Location', 'Items', 'Below minimum'], bins.map((bin) => [bin.code, bin.name, locations.find((l) => l.id === bin.locationId)?.name, bin.items, bin.low]))}>Export CSV</Button> : null}
+        {bins.length > 0 ? <Button variant='outline' onClick={() => saveCsv(client, 'bins', ['Code', 'Name', 'Location', 'Items', 'Below minimum'], bins.map((bin) => [bin.code, bin.name, locations.find((l) => l.id === bin.locationId)?.name, bin.items, bin.low]))}>Export CSV</Button> : null}
         {isManager ? <>
           {here.length > 0 ? <Button variant='outline' onClick={() => setMoved(new Map())}>Arrange</Button> : null}
           <Button variant='outline' onClick={() => setDialog({ kind: 'location' })}>New location</Button>

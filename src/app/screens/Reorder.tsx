@@ -15,12 +15,13 @@ import { AppLink, Await, Count, Empty, Page, StockTag } from '../ui';
 type Line = Output<'orders.reorder'>[number];
 
 export default function Reorder(_: ScreenProps) {
+  const client = useClient();
   const query = useRead('orders.reorder', {});
   const groups = query.data ? [...Map.groupBy(query.data, (line) => line.supplierId).entries()] : [];
   return (
     <Page
       title='Reorder' note='Items below their minimum, by supplier.'
-      actions={query.data?.length ? <Button variant='outline' onClick={() => saveCsv('reorder', ['Supplier', 'SKU', 'Name', 'On hand', 'Minimum', 'On order', 'Suggested', 'Unit', 'Unit cost'], query.data!.map((line) => [line.supplier, line.sku, line.name, csvQty(line.onHand), csvQty(line.minQty), csvQty(line.onOrder), csvQty(line.suggestion.qty), line.unit, money(line.cost)]))}>Export CSV</Button> : null}
+      actions={query.data?.length ? <Button variant='outline' onClick={() => saveCsv(client, 'reorder', ['Supplier', 'SKU', 'Name', 'On hand', 'Minimum', 'On order', 'Suggested', 'Unit', 'Unit cost'], query.data!.map((line) => [line.supplier, line.sku, line.name, csvQty(line.onHand), csvQty(line.minQty), csvQty(line.onOrder), csvQty(line.suggestion.qty), line.unit, money(line.cost)]))}>Export CSV</Button> : null}
     >
       <Await query={query}>{(lines) => lines.length === 0
         ? <Empty title='Nothing to reorder.' action={<Button variant='outline' asChild><AppLink to='items'>See all items</AppLink></Button>}>Every item is at or above its minimum.</Empty>

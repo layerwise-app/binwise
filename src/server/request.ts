@@ -31,10 +31,10 @@ export async function requireUser(): Promise<{ id: string; name: string; email: 
 /** Looks up the session and the person's role in this workspace, every time. */
 export async function workspaceContext(workspaceId: string): Promise<Context> {
   const user = await requireUser();
-  const { role } = await findMembership(d1, user.id, workspaceId);
+  const { role, timeZone } = await findMembership(d1, user.id, workspaceId);
   return {
     db: d1, workspaceId, user, role, isTryMode: false,
-    now: () => Date.now(),
+    now: () => Date.now(), timeZone,
     origin: getRequestUrl().origin,
     async sendMail(mail) {
       const { error } = await env.EMAIL.send(mail);

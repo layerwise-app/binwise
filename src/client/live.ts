@@ -14,7 +14,7 @@ function unwrap<T>(answer: Answer<T>): T {
 
 export function liveClient(workspace: WorkspaceLink, user: Client['user']): Client {
   return {
-    mode: 'live', workspaceId: workspace.id, name: workspace.name, currency: workspace.currency, role: workspace.role, user,
+    mode: 'live', workspaceId: workspace.id, name: workspace.name, currency: workspace.currency, timeZone: workspace.timeZone, role: workspace.role, user,
     async call<Name extends MethodName>(name: Name, input: Input<Name>): Promise<Output<Name>> {
       for (let attempt = 0; ; attempt++) {
         try {

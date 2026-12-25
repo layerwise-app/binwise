@@ -55,7 +55,7 @@ export default function Import(_: ScreenProps) {
 
   return (
     <Page title={<><AppLink to='items' className='mb-1 block text-sm font-normal text-muted-foreground hover:underline'>Items</AppLink>Import items</>} note='Nothing is saved until you’ve seen the preview.'
-      actions={!file ? <Button variant='outline' onClick={() => saveCsv('import-template', importFields.map((field) => field.label), [['CHAIN-11', 'Chain, 11-speed', 'Chains', 'pcs', '', 19.5, 15, 'Halden Drivetrain', 'A2', 18]])}>Download a template</Button> : <Button variant='outline' onClick={() => { setFile(null); setKnown(null); setProblem(null); }}>Choose another file</Button>}>
+      actions={!file ? <Button variant='outline' onClick={() => saveCsv(client, 'import-template', importFields.map((field) => field.label), [['CHAIN-11', 'Chain, 11-speed', 'Chains', 'pcs', '', 19.5, 15, 'Halden Drivetrain', 'A2', 18]])}>Download a template</Button> : <Button variant='outline' onClick={() => { setFile(null); setKnown(null); setProblem(null); }}>Choose another file</Button>}>
       {!file ? (
         <label onDragOver={(event) => { event.preventDefault(); setOver(true); }} onDragLeave={() => setOver(false)} onDrop={(event) => { event.preventDefault(); setOver(false); const dropped = event.dataTransfer.files[0]; if (dropped) void open(dropped); }}
           className={`flex cursor-pointer flex-col items-start gap-1 border border-dashed border-rule-strong p-8 has-focus-visible:outline-2 has-focus-visible:outline-offset-2 md:p-12 ${isOver ? 'bg-accent' : 'hover:bg-muted'}`}>
@@ -80,7 +80,7 @@ export default function Import(_: ScreenProps) {
           {checked ? <>
             {checked.errors.length > 0 ? (
               <section>
-                <SectionTitle aside={<button type='button' className='underline underline-offset-3' onClick={() => saveCsv('import-errors', ['Line', 'Column', 'Problem'], checked.errors.map((error) => [error.line, error.field, error.message]))}>Export CSV</button>}>{plural(checked.errors.length, 'problem')} on {plural(badLines, 'line')}</SectionTitle>
+                <SectionTitle aside={<button type='button' className='underline underline-offset-3' onClick={() => saveCsv(client, 'import-errors', ['Line', 'Column', 'Problem'], checked.errors.map((error) => [error.line, error.field, error.message]))}>Export CSV</button>}>{plural(checked.errors.length, 'problem')} on {plural(badLines, 'line')}</SectionTitle>
                 <div className='max-h-72 overflow-y-auto border-t border-rule-strong'><table className='grid-table'><tbody>{checked.errors.slice(0, 200).map((error, i) => <tr key={i}><td className='w-20 font-mono whitespace-nowrap text-muted-foreground'>line {error.line}</td><td>{error.message}</td></tr>)}</tbody></table></div>
                 {checked.errors.length > 200 ? <p className='mt-2 text-sm text-muted-foreground'>The first 200 are shown. Export them to see all.</p> : null}
               </section>

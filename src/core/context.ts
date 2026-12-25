@@ -1,4 +1,5 @@
 import type { z } from 'zod';
+import { dayOf } from './day';
 import type { Db } from './db';
 import { AppError } from './errors';
 
@@ -14,6 +15,8 @@ export type Context = {
   user: { id: string; name: string; email: string };
   role: Role;
   now: () => number;
+  /** The workspace's own, never the server's or the reader's. */
+  timeZone: string;
   /** Absolute URL of the site, for links in emails. */
   origin: string;
   sendMail: (mail: Mail) => Promise<{ sent: boolean; message?: string }>;
@@ -27,6 +30,9 @@ export type Context = {
   };
   isTryMode: boolean;
 };
+
+/** The calendar day it is now in the workspace. */
+export const todayIn = (ctx: Pick<Context, 'now' | 'timeZone'>) => dayOf(ctx.now(), ctx.timeZone);
 
 export type Method<Input = any, Output = any> = {
   role: Role;

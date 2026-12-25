@@ -1,11 +1,11 @@
 import { limits } from '~/config';
-import type { Context } from '../context';
+import { todayIn, type Context } from '../context';
 import { first } from '../db';
 import { lowStockMail } from '../emails';
 
 /** Counts one email toward today's cap. Returns false when the cap is reached. */
 export async function reserveEmail(ctx: Context, kind: 'low' | 'invite', cap: number): Promise<boolean> {
-  const day = new Date(ctx.now()).toISOString().slice(0, 10);
+  const day = todayIn(ctx);
   const rows = await ctx.db.all(
     `INSERT INTO email_day (workspace_id, day, kind, sent) VALUES (?, ?, ?, 1)
      ON CONFLICT (workspace_id, day, kind) DO UPDATE SET sent = sent + 1 WHERE sent < ? RETURNING sent`,

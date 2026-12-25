@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { useState } from 'react';
-import { formatDay } from '~/client/format';
+import { datesIn } from '~/client/format';
 import { AuthPage } from '~/components/Site';
 import { Button } from '~/components/ui/button';
 import { signOut } from '~/lib/auth-client';
@@ -31,7 +31,7 @@ function InvitePage() {
   }
   const isRightPerson = user?.email.toLowerCase() === invitation.email;
   return (
-    <AuthPage title={`Join ${invitation.workspace}`} text={<>{invitation.invitedBy} invited <span className='break-all text-foreground'>{invitation.email}</span> as {invitation.role === 'owner' ? 'an owner' : invitation.role === 'manager' ? 'a manager' : 'staff'}. The link works until {formatDay(invitation.expiresAt)}.</>} {...plate}>
+    <AuthPage title={`Join ${invitation.workspace}`} text={<>{invitation.invitedBy} invited <span className='break-all text-foreground'>{invitation.email}</span> as {invitation.role === 'owner' ? 'an owner' : invitation.role === 'manager' ? 'a manager' : 'staff'}. The link works until {datesIn('UTC').day(invitation.lastDay)}.</>} {...plate}>
       {!user ? (
         <div className='space-y-2'>
           <Button asChild size='lg' className='w-full'><Link to='/sign-up' search={{ invite: token }}>Create an account</Link></Button>

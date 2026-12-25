@@ -1,6 +1,7 @@
 import { createFileRoute, Link, redirect, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { Field } from '~/app/ui';
+import { localTimeZone } from '~/core/day';
 import { SiteHeader } from '~/components/Site';
 import { Button } from '~/components/ui/button';
 import { signOut } from '~/lib/auth-client';
@@ -44,7 +45,7 @@ function WorkspacesPage() {
           event.preventDefault();
           setBusy(true);
           setError(null);
-          const result = await addWorkspace({ data: { name } }).catch(() => null);
+          const result = await addWorkspace({ data: { name, timeZone: localTimeZone() } }).catch(() => null);
           setBusy(false);
           if (!result?.ok) return setError(result?.message ?? 'Can\u2019t reach Binwise. Try again.');
           await navigate({ to: '/dashboard/$workspaceId/$', params: { workspaceId: result.data.id, _splat: '' }, search: {} });

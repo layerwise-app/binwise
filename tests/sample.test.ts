@@ -6,7 +6,7 @@ import { addUser, levelMismatches, setup } from './db';
 test('the sample shop is complete and its levels equal its movements', async () => {
   const { db, workspace, time } = setup();
   const { id, call } = await workspace(addUser(db, 'maren'));
-  const sample = buildSample(id, 'x-', time.now);
+  const sample = buildSample(id, 'x-', time.now, 'UTC');
   await db.batch(sampleStatements(sample));
   expect(levelMismatches(db)).toEqual([]);
   expect(sample.location).toHaveLength(2);

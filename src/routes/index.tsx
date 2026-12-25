@@ -5,8 +5,8 @@ import { CommandBox } from '~/app/CommandBox';
 import { ExplainProvider, useExplain } from '~/app/explain';
 import { MapLegend, ShelfMap } from '~/app/ShelfMap';
 import { Arrow, Count, linkClass, Loading, Tabs, useChanged } from '~/app/ui';
-import { ClientProvider, useRead } from '~/client/client';
-import { describeMovement, formatWhen, mergeMoves, plural } from '~/client/format';
+import { ClientProvider, useDates, useRead } from '~/client/client';
+import { describeMovement, mergeMoves, plural } from '~/client/format';
 import { tryClient } from '~/client/try-client';
 import { Drawing } from '~/components/Drawing';
 import { SiteFooter, SiteHeader } from '~/components/Site';
@@ -102,6 +102,7 @@ function Bench() {
 
 function History({ item, onHand, data }: { item: FoundItem | null; onHand?: number; data?: { qty: number; movements: import('~/core/services/stock').MovementRow[]; earlier: { count: number; total: number } } }) {
   const explain = useExplain();
+  const dates = useDates();
   const steps = data ? mergeMoves(data.movements) : [];
   const rows = steps.slice(0, 6);
   const shown = rows.reduce((sum, step) => sum + step.delta, 0);
@@ -118,7 +119,7 @@ function History({ item, onHand, data }: { item: FoundItem | null; onHand?: numb
           <tbody>
             {rows.map(({ movement, delta }, index) => (
               <tr key={movement.id} className={cn(changed && index === 0 && '[&>td]:bg-accent')}>
-                <td>{describeMovement(movement)}<span className='block text-xs leading-4 text-muted-foreground'>{formatWhen(movement.createdAt)}, {movement.userName}</span></td>
+                <td>{describeMovement(movement)}<span className='block text-xs leading-4 text-muted-foreground'>{dates.when(movement.createdAt)}, {movement.userName}</span></td>
                 <td className='num align-top!'>{formatDelta(delta)}</td>
               </tr>
             ))}

@@ -1,26 +1,41 @@
+import { dayOf, daysBetween } from '~/core/day';
 import { formatAmount } from '~/core/qty';
 import type { MovementRow } from '~/core/services/stock';
 
-const time = new Intl.DateTimeFormat('en-US', { hour: 'numeric', minute: '2-digit' });
-const day = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric' });
-const dayYear = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric' });
+// Calendar days are written from their UTC midnight, so they never shift.
+const monthDay = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric' });
+const dayYear = new Intl.DateTimeFormat('en-US', { timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric' });
 
-export function formatDay(at: number): string {
-  return (Math.abs(Date.now() - at) > 300 * 86_400_000 ? dayYear : day).format(at);
-}
+export type Dates = {
+  /** "Dec 25", from a moment or from a calendar day. */
+  day: (at: number | string) => string;
+  /** "Yesterday, 6:13 PM" */
+  when: (at: number) => string;
+  /** Everything, for a tooltip. */
+  full: (at: number) => string;
+};
 
-export function formatWhen(at: number): string {
-  const minutes = Math.round((Date.now() - at) / 60_000);
-  if (minutes < 1) return 'Just now';
-  if (minutes < 60) return `${minutes} min ago`;
-  const midnight = new Date().setHours(0, 0, 0, 0);
-  if (at >= midnight) return time.format(at);
-  if (at >= midnight - 86_400_000) return `Yesterday, ${time.format(at)}`;
-  return `${formatDay(at)}, ${time.format(at)}`;
-}
+const made = new Map<string, Dates>();
 
-export function daysFromNow(at: number): number {
-  return Math.round((at - Date.now()) / 86_400_000);
+export function datesIn(timeZone: string): Dates {
+  const known = made.get(timeZone);
+  if (known) return known;
+  const time = new Intl.DateTimeFormat('en-US', { timeZone, hour: 'numeric', minute: '2-digit' });
+  const long = new Intl.DateTimeFormat('en-US', { timeZone, dateStyle: 'medium', timeStyle: 'long' });
+  const day = (at: number | string) => {
+    const date = typeof at === 'string' ? at : dayOf(at, timeZone);
+    return (Math.abs(daysBetween(date, dayOf(Date.now(), timeZone))) > 300 ? dayYear : monthDay).format(Date.parse(date));
+  };
+  const when = (at: number) => {
+    const minutes = Math.round((Date.now() - at) / 60_000);
+    if (minutes < 1) return 'Just now';
+    if (minutes < 60) return `${minutes} min ago`;
+    const ago = daysBetween(dayOf(at, timeZone), dayOf(Date.now(), timeZone));
+    return ago === 0 ? time.format(at) : `${ago === 1 ? 'Yesterday' : day(at)}, ${time.format(at)}`;
+  };
+  const dates = { day, when, full: (at: number) => long.format(at) };
+  made.set(timeZone, dates);
+  return dates;
 }
 
 export const plural = (count: number, one: string, many = `${one}s`) => `${count.toLocaleString('en-US')} ${count === 1 ? one : many}`;

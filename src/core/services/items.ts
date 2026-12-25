@@ -168,8 +168,8 @@ export const items = {
       ctx.db.all<{ at: number; delta: number }>(
         `SELECT created_at AS at, sum(delta) AS delta FROM movement WHERE item_id = ? AND workspace_id = ? AND created_at >= ?
          GROUP BY request_id, created_at HAVING sum(delta) <> 0 ORDER BY min(seq)`, [id, ctx.workspaceId, since]),
-      ctx.db.all<{ orderId: string; number: number; open: number; expectedAt: number | null }>(
-        `SELECT o.id AS orderId, o.number, ol.qty - ol.received AS open, o.expected_at AS expectedAt
+      ctx.db.all<{ orderId: string; number: number; open: number; expectedOn: string | null }>(
+        `SELECT o.id AS orderId, o.number, ol.qty - ol.received AS open, o.expected_on AS expectedOn
          FROM order_line ol JOIN purchase_order o ON o.id = ol.order_id
          WHERE ol.item_id = ? AND ol.workspace_id = ? AND o.status IN ('sent', 'partly') AND ol.received < ol.qty ORDER BY o.number`, [id, ctx.workspaceId])
     ]);

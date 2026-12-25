@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useAct, useCan, useClient, useRead } from '~/client/client';
-import { daysFromNow, mergeMoves, plural } from '~/client/format';
+import { mergeMoves, plural } from '~/client/format';
 import { exportMovements } from '~/client/exports';
 import { Drawing } from '~/components/Drawing';
 import { Button } from '~/components/ui/button';
@@ -38,16 +38,13 @@ function Today({ data }: { data: Output<'workspace.overview'> }) {
           <section aria-labelledby='waiting'>
             <SectionTitle id='waiting'>Waiting for someone</SectionTitle>
             <ul className='border-t border-rule-strong text-sm'>
-              {data.late.map((order) => {
-                const days = -daysFromNow(order.expectedAt);
-                return (
+              {data.late.map((order) => (
                   <li key={order.id} className='flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-2'>
                     <Signal>LATE</Signal>
                     <span className='min-w-0 flex-1'><AppLink to={`orders/${order.id}`} className={`font-medium ${linkClass}`}>Order {order.number}</AppLink> from {order.supplier}, {plural(order.lines, 'line')} open</span>
-                    <span className='text-muted-foreground'>{days < 1 ? 'due today' : `${plural(days, 'day')} late`}</span>
+                    <span className='text-muted-foreground'>{plural(order.daysLate, 'day')} late</span>
                   </li>
-                );
-              })}
+              ))}
               {data.review.map((count) => (
                 <li key={count.id} className='flex flex-wrap items-center gap-x-3 gap-y-1 border-b py-2'>
                   <Signal>REVIEW</Signal>

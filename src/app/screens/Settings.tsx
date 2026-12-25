@@ -2,9 +2,9 @@ import { Link, useRouter } from '@tanstack/react-router';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { invitationDays, limits } from '~/config';
-import { useAct, useCan, useClient, useRead } from '~/client/client';
+import { useAct, useCan, useClient, useDates, useRead } from '~/client/client';
 import { saveCsv } from '~/client/exports';
-import { formatDay, plural } from '~/client/format';
+import { plural } from '~/client/format';
 import { Button } from '~/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog';
 import type { Output } from '~/core/api';
@@ -53,14 +53,18 @@ function Workspace({ workspace }: { workspace: Settings['workspace'] }) {
   const { act, isBusy } = useAct();
   const [name, setName] = useState(workspace.name);
   const [currency, setCurrency] = useState(workspace.currency);
+  const [timeZone, setTimeZone] = useState(workspace.timeZone);
+  const isTry = useClient().mode === 'try';
   return (
     <section>
       <SectionTitle>Workspace</SectionTitle>
-      <form className='grid items-end gap-3 border-t border-rule-strong pt-3 sm:grid-cols-[minmax(0,1fr)_8rem_auto]' onSubmit={async (event) => { event.preventDefault(); if (await act('workspace.rename', { name, currency })) { toast('Saved.'); await router.invalidate(); } }}>
+      <form className='grid items-end gap-3 border-t border-rule-strong pt-3 sm:grid-cols-[minmax(0,1fr)_7rem_15rem_auto]' onSubmit={async (event) => { event.preventDefault(); if (await act('workspace.rename', { name, currency, timeZone })) { toast('Saved.'); await router.invalidate(); } }}>
         <Field label='Name'>{(id) => <input id={id} className='field' required maxLength={60} value={name} onChange={(event) => setName(event.target.value)} />}</Field>
         <Field label='Currency'>{(id) => <select id={id} className='field' value={currency} onChange={(event) => setCurrency(event.target.value)}>{[...new Set([workspace.currency, ...currencies])].map((code) => <option key={code}>{code}</option>)}</select>}</Field>
-        <Button type='submit' disabled={isBusy || (name === workspace.name && currency === workspace.currency)}>Save</Button>
+        <Field label='Time zone'>{(id) => <select id={id} className='field' disabled={isTry} value={timeZone} onChange={(event) => setTimeZone(event.target.value)}>{[...new Set([workspace.timeZone, 'UTC', ...Intl.supportedValuesOf('timeZone')])].map((zone) => <option key={zone} value={zone}>{zone.replaceAll('_', ' ')}</option>)}</select>}</Field>
+        <Button type='submit' disabled={isBusy || (name === workspace.name && currency === workspace.currency && timeZone === workspace.timeZone)}>Save</Button>
       </form>
+      <p className='mt-2 text-xs text-muted-foreground'>{isTry ? 'Try mode uses this browser\u2019s time zone.' : 'The time zone sets when a day starts for everyone here, such as the day an order becomes late.'}</p>
     </section>
   );
 }
@@ -68,11 +72,12 @@ function Workspace({ workspace }: { workspace: Settings['workspace'] }) {
 type Supplier = Output<'suppliers.list'>[number];
 
 function Suppliers({ canEdit }: { canEdit: boolean }) {
+  const client = useClient();
   const query = useRead('suppliers.list', {});
   const [editing, setEditing] = useState<Supplier | 'new' | null>(null);
   return (
     <section>
-      <SectionTitle aside={<span className='flex gap-4'>{query.data?.length ? <button type='button' className={linkClass} onClick={() => saveCsv('suppliers', ['Name', 'Email', 'Phone', 'Lead time in days', 'Note', 'Items'], query.data!.map((s) => [s.name, s.email, s.phone, s.leadDays, s.note, s.items]))}>Export CSV</button> : null}{canEdit ? <button type='button' className={linkClass} onClick={() => setEditing('new')}>Add a supplier</button> : null}</span>}>Suppliers</SectionTitle>
+      <SectionTitle aside={<span className='flex gap-4'>{query.data?.length ? <button type='button' className={linkClass} onClick={() => saveCsv(client, 'suppliers', ['Name', 'Email', 'Phone', 'Lead time in days', 'Note', 'Items'], query.data!.map((s) => [s.name, s.email, s.phone, s.leadDays, s.note, s.items]))}>Export CSV</button> : null}{canEdit ? <button type='button' className={linkClass} onClick={() => setEditing('new')}>Add a supplier</button> : null}</span>}>Suppliers</SectionTitle>
       <Await query={query} rows={4}>{(suppliers) => (
         <table className='grid-table'>
           <thead><tr><th>Name</th><th className='hidden sm:table-cell'>Contact</th><th className='num'>Lead time</th><th className='num'>Items</th>{canEdit ? <th><span className='sr-only'>Edit</span></th> : null}</tr></thead>
@@ -108,6 +113,7 @@ function SupplierForm({ supplier, onDone }: { supplier?: Supplier; onDone: () =>
 
 function Members({ data, isOwner }: { data: Settings; isOwner: boolean }) {
   const client = useClient();
+  const dates = useDates();
   const router = useRouter();
   const { act, isBusy } = useAct();
   const [email, setEmail] = useState('');
@@ -122,7 +128,7 @@ function Members({ data, isOwner }: { data: Settings; isOwner: boolean }) {
         <tbody>{data.members.map((member) => (
           <tr key={member.userId}>
             <td><span className='font-medium'>{member.name}</span>{member.userId === client.user.id && member.name !== 'You' ? <span className='text-muted-foreground'> (you)</span> : null}<span className='block text-xs break-all text-muted-foreground'>{member.email}</span></td>
-            <td className='hidden text-muted-foreground sm:table-cell'>{formatDay(member.createdAt)}</td>
+            <td className='hidden text-muted-foreground sm:table-cell'>{dates.day(member.createdAt)}</td>
             <td className='w-32'>{canInvite ? <select className='field h-8' aria-label={`Role of ${member.name}`} disabled={isBusy} value={member.role} onChange={async (event) => { if (await act('workspace.setRole', { userId: member.userId, role: event.target.value as Role })) await router.invalidate(); }}>{Object.entries(roleNames).map(([key, label]) => <option key={key} value={key}>{label}</option>)}</select> : roleNames[member.role]}</td>
             {canInvite ? <td className='w-20 text-right'>{member.userId !== client.user.id ? <Confirm label='Remove' question={`Remove ${member.name}?`} onConfirm={() => act('workspace.removeMember', { userId: member.userId })} /> : null}</td> : null}
           </tr>
@@ -146,7 +152,7 @@ function Members({ data, isOwner }: { data: Settings; isOwner: boolean }) {
       ) : null}
       {data.invitations.length > 0 ? (
         <div className='mt-6'><h3 className='mb-1 text-sm'>Waiting for an answer</h3>
-          <ul className='border-t border-rule-strong text-sm'>{data.invitations.map((invitation) => <li key={invitation.id} className='flex items-center justify-between gap-4 border-b py-2'><span className='min-w-0'><span className='break-all'>{invitation.email}</span><span className='text-muted-foreground'>, {roleNames[invitation.role].toLowerCase()}, {invitation.expiresAt < Date.now() ? 'expired' : `until ${formatDay(invitation.expiresAt)}`}</span></span><button type='button' className={linkClass} onClick={() => void act('workspace.revokeInvitation', { id: invitation.id })}>Withdraw</button></li>)}</ul>
+          <ul className='border-t border-rule-strong text-sm'>{data.invitations.map((invitation) => <li key={invitation.id} className='flex items-center justify-between gap-4 border-b py-2'><span className='min-w-0'><span className='break-all'>{invitation.email}</span><span className='text-muted-foreground'>, {roleNames[invitation.role].toLowerCase()}, {invitation.expiresAt <= Date.now() ? 'expired' : `until ${dates.day(invitation.expiresAt - 1)}`}</span></span><button type='button' className={linkClass} onClick={() => void act('workspace.revokeInvitation', { id: invitation.id })}>Withdraw</button></li>)}</ul>
         </div>
       ) : null}
     </section>

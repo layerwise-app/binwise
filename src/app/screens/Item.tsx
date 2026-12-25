@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { useAct, useCan, useClient, useRead } from '~/client/client';
-import { formatDay, mergeMoves, plural } from '~/client/format';
+import { useAct, useCan, useClient, useDates, useRead } from '~/client/client';
+import { mergeMoves, plural } from '~/client/format';
 import { preparePhoto } from '~/client/photo';
 import { Drawing } from '~/components/Drawing';
 import { Button } from '~/components/ui/button';
@@ -28,6 +28,7 @@ export default function Item({ id }: ScreenProps) {
 
 function Detail({ item }: { item: Output<'items.get'> }) {
   const client = useClient();
+  const dates = useDates();
   const isManager = useCan('manager');
   const { act } = useAct();
   const [isEditing, setEditing] = useState(false);
@@ -40,7 +41,7 @@ function Detail({ item }: { item: Output<'items.get'> }) {
     ['Minimum', <span className='font-mono'>{formatAmount(item.minQty, item.unit)}</span>],
     ['Order in', <span className='font-mono'>{formatAmount(item.packQty, item.unit)}</span>],
     ['Supplier', item.supplier ? <>{item.supplier}<span className='block text-xs text-muted-foreground'>{plural(item.leadDays ?? 0, 'day')} to deliver{item.supplierEmail ? <> · <a className={linkClass} href={`mailto:${item.supplierEmail}`}>{item.supplierEmail}</a></> : null}</span></> : 'None'],
-    ...item.onOrder.map((order): [string, React.ReactNode] => ['On order', <><span className='font-mono'>{formatAmount(order.open, item.unit)}</span> on <AppLink to={`orders/${order.orderId}`} className={linkClass}>order {order.number}</AppLink>{order.expectedAt ? `, due ${formatDay(order.expectedAt)}` : ''}</>])
+    ...item.onOrder.map((order): [string, React.ReactNode] => ['On order', <><span className='font-mono'>{formatAmount(order.open, item.unit)}</span> on <AppLink to={`orders/${order.orderId}`} className={linkClass}>order {order.number}</AppLink>{order.expectedOn ? `, due ${dates.day(order.expectedOn)}` : ''}</>])
   ];
   return (
     <Page

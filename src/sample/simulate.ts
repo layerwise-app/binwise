@@ -1,4 +1,5 @@
 import { reorder } from '~/config';
+import { addDays, dayOf, startOfDay } from '~/core/day';
 import { inStoreBarcode } from '~/core/barcode';
 import type { Row, Statement } from '~/core/db';
 import { insertRows } from '~/core/db';
@@ -7,7 +8,6 @@ import { searchText } from '~/core/services/items';
 import type { MovementType } from '~/core/services/stock';
 import { endsAt, endsLow, families, locations, photos, shop, suppliers } from './pedal-and-post';
 
-const DAY = 86_400_000;
 const MINUTE = 60_000;
 
 /** A small seeded generator, so the sample is the same for everyone. */
@@ -28,12 +28,14 @@ type Item = {
 
 export type Sample = Record<string, Row[]>;
 
-/** Builds every table's rows. `prefix` keeps IDs unique between workspaces. */
-export function buildSample(workspaceId: string, prefix: string, now: number): Sample {
+/** Builds every table's rows, on the workspace's calendar. `prefix` keeps IDs unique between workspaces. */
+export function buildSample(workspaceId: string, prefix: string, now: number, timeZone: string): Sample {
   const random = randomFrom(20260412);
   const pick = <T,>(list: T[]) => list[Math.floor(random() * list.length)];
-  const clock = new Date(now);
-  const midnight = new Date(clock.getFullYear(), clock.getMonth(), clock.getDate()).getTime();
+  /** The calendar day some days ago, and the moment it started. */
+  const today = dayOf(now, timeZone);
+  const dayAgo = (ago: number) => addDays(today, -ago);
+  const startOf = (date: string) => startOfDay(date, timeZone);
   const ws = { workspace_id: workspaceId };
 
   const supplierIds = Object.fromEntries(Object.keys(suppliers).map((key) => [key, `${prefix}s-${key}`]));
@@ -55,7 +57,7 @@ export function buildSample(workspaceId: string, prefix: string, now: number): S
   const reserves: Record<string, string> = { Tubes: 'M1', Tires: 'M2', Chains: 'M3', Drivetrain: 'M3', Brakes: 'M4', Cables: 'M4', Tools: 'M4', Pedals: 'M3' };
   const items: Item[] = [];
   const itemRows: Row[] = [];
-  const start = midnight - reorder.historyDays * DAY;
+  const start = startOf(dayAgo(reorder.historyDays));
   let number = 0;
   for (const family of families) {
     for (const [sku, name, bin, cost, min, perWeek, pack = 1, unit = 'pcs', drawing = family.drawing] of family.items) {
@@ -121,15 +123,15 @@ export function buildSample(workspaceId: string, prefix: string, now: number): S
 
   const orderRows: Row[] = [];
   const lineRows: Row[] = [];
-  type Open = { row: Row; arrives: number; lines: { row: Row; item: Item }[] };
+  type Open = { row: Row; arrives: string; lines: { row: Row; item: Item }[] };
   let open: Open[] = [];
-  const order = (supplier: string, wanted: { item: Item; qty: number }[], day: number, status: string): Open => {
+  const order = (supplier: string, wanted: { item: Item; qty: number }[], date: string, status: string): Open => {
     const id = `${prefix}o${orderRows.length + 1}`;
     const lead = suppliers[supplier as keyof typeof suppliers].leadDays;
-    const sentAt = day + (9 * 60 + 40) * MINUTE;
+    const sentAt = startOf(date) + (9 * 60 + 40) * MINUTE;
     const row: Row = {
       id, ...ws, number: orderRows.length + 1, supplier_id: supplierIds[supplier], status, note: '', created_by: shop.people[0], created_at: sentAt - 25 * MINUTE,
-      sent_at: status === 'draft' ? null : sentAt, expected_at: status === 'draft' ? null : day + lead * DAY, received_at: null
+      sent_at: status === 'draft' ? null : sentAt, expected_on: status === 'draft' ? null : addDays(date, lead), received_at: null
     };
     orderRows.push(row);
     const lines = wanted.map(({ item, qty }) => {
@@ -138,7 +140,7 @@ export function buildSample(workspaceId: string, prefix: string, now: number): S
       if (status !== 'draft') item.incoming += qty;
       return { row: line, item };
     });
-    return { row, arrives: day + (lead + Math.floor(random() * 3) - 1) * DAY, lines };
+    return { row, arrives: addDays(date, lead + Math.floor(random() * 3) - 1), lines };
   };
   const arrive = (entry: Open['lines'][number], time: number) => {
     const { item, row } = entry;
@@ -175,16 +177,17 @@ export function buildSample(workspaceId: string, prefix: string, now: number): S
 
   const quiet = new Set([...Object.keys(endsLow)]);
   for (let ago = reorder.historyDays - 1; ago >= 1; ago--) {
-    const day = midnight - ago * DAY;
-    const weekday = new Date(day).getDay();
+    const date = dayAgo(ago);
+    const day = startOf(date);
+    const weekday = new Date(date).getUTCDay();
     if (weekday === 0) continue;
 
-    for (const entry of open.filter((entry) => entry.arrives <= day)) {
+    for (const entry of open.filter((entry) => entry.arrives <= date)) {
       const time = day + (10 * 60 + random() * 80) * MINUTE;
       entry.lines.forEach((line, i) => arrive(line, time + i * 1.5 * MINUTE));
       Object.assign(entry.row, { status: 'received', received_at: Math.round(time + entry.lines.length * 1.5 * MINUTE) });
     }
-    open = open.filter((entry) => entry.arrives > day);
+    open = open.filter((entry) => entry.arrives > date);
 
     const sales: { item: Item; qty: number; time: number }[] = [];
     for (const item of items) {
@@ -235,13 +238,14 @@ export function buildSample(workspaceId: string, prefix: string, now: number): S
           .filter((item) => item.supplier === supplier && !(quiet.has(item.sku) && ago < 34))
           .filter((item) => item.onHand + item.incoming < item.min + item.perDay * (item.lead + 5))
           .map((item) => ({ item, qty: Math.ceil((item.min * 0.7 + item.perDay * 16) / item.pack) * item.pack }));
-        if (wanted.length >= 3 || wanted.some(({ item }) => item.onHand < item.min)) open.push(order(supplier, wanted, day, 'sent'));
+        if (wanted.length >= 3 || wanted.some(({ item }) => item.onHand < item.min)) open.push(order(supplier, wanted, date, 'sent'));
       }
     }
   }
 
   // Yesterday evening: land on the closing stock the data file asks for.
-  const evening = midnight - DAY + 18 * 60 * MINUTE;
+  const yesterday = startOf(dayAgo(1));
+  const evening = yesterday + 18 * 60 * MINUTE;
   items.forEach((item, index) => {
     const time = evening + (index % 70) * 0.4 * MINUTE;
     const fixed = endsLow[item.sku] ?? endsAt[item.sku];
@@ -256,25 +260,25 @@ export function buildSample(workspaceId: string, prefix: string, now: number): S
     if (endsAt[item.sku] && item.reserve) transfer(item, item.home, item.reserve, Math.floor((target / ONE) * 0.3) * ONE, time + MINUTE);
   });
 
-  // Orders waiting for something: one late, one half here, one on its way, one draft.
+  // Orders waiting for something: one late, one late and half here, one on its way, one draft.
   const wantedFor = (skus: string[]) => skus.map((sku) => {
     const item = bySku[sku];
     return { item, qty: Math.ceil((item.min + item.perDay * 20) / item.pack) * item.pack };
   });
-  order('fennel', wantedFor(['LEVER-TIRE', 'CO2-16', 'LUBE-DRY']), midnight - 16 * DAY, 'sent');
-  const partly = order('halden', wantedFor(['CHAIN-12', 'CASS-11-32', 'LINK-12']), midnight - 10 * DAY, 'partly');
-  arrive(partly.lines[2], midnight - DAY + (18 * 60 + 50) * MINUTE);
-  order('marlowe', wantedFor(['BIKE-CITY-M', 'SPOKE-292']), midnight - 6 * DAY, 'sent');
-  order('copperline', wantedFor(['MAILER-M']), midnight - DAY, 'draft');
+  order('fennel', wantedFor(['LEVER-TIRE', 'CO2-16', 'LUBE-DRY']), dayAgo(16), 'sent');
+  const partly = order('halden', wantedFor(['CHAIN-12', 'CASS-11-32', 'LINK-12']), dayAgo(10), 'partly');
+  arrive(partly.lines[2], yesterday + (18 * 60 + 50) * MINUTE);
+  order('marlowe', wantedFor(['BIKE-CITY-M', 'SPOKE-292']), dayAgo(6), 'sent');
+  order('copperline', wantedFor(['MAILER-M']), dayAgo(1), 'draft');
 
-  count(['C1', 'C2'], midnight - DAY, 'review', { 'PAD-V': -2, 'ROTOR-180': 1, 'PAD-CANTI': -1 });
+  count(['C1', 'C2'], yesterday, 'review', { 'PAD-V': -2, 'ROTOR-180': 1, 'PAD-CANTI': -1 });
 
   // This morning, however early it is where you are.
-  const today: [minutes: number, sku: string, qty: number, note?: string][] = [
+  const morning: [minutes: number, sku: string, qty: number, note?: string][] = [
     [184, 'BOX-M', 6], [171, 'MAILER-S', 9], [148, 'BELL-MINI', 1], [122, 'HOUSING-B', 1.75, 'Repair 2214'], [96, 'CABLE-BR', 2, 'Repair 2214'],
     [71, 'BOTTLE-750', 2], [53, 'TUBE-275', 2], [38, 'MULTI-12', 1], [21, 'TAPE-BLK', 1, 'Repair 2217'], [9, 'BATT-2032', 3]
   ];
-  for (const [minutes, sku, qty, note] of today) {
+  for (const [minutes, sku, qty, note] of morning) {
     const item = bySku[sku];
     if (item.onHand - qty * ONE >= item.min) take(item, qty * ONE, now - minutes * MINUTE, { note });
   }

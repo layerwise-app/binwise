@@ -1,8 +1,8 @@
 import { Dialog as Primitive } from 'radix-ui';
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
-import { newRequestId, useAct, useCan, useClient, useRead } from '~/client/client';
-import { describeMovement, formatWhen, mergeMoves, plural } from '~/client/format';
+import { newRequestId, useAct, useCan, useClient, useDates, useRead } from '~/client/client';
+import { describeMovement, mergeMoves, plural } from '~/client/format';
 import { Button } from '~/components/ui/button';
 import type { Output } from '~/core/api';
 import { formatAmount, formatDelta, formatQty } from '~/core/qty';
@@ -112,6 +112,7 @@ function Ledger({ data, userId }: { data: Output<'stock.explain'>; userId: strin
 /** A movement in words, with who, when, why, and the way to correct it. */
 export function MovementText({ movement, userId, showItem = false }: { movement: MovementRow; userId: string; showItem?: boolean }) {
   const isManager = useCan('manager');
+  const dates = useDates();
   const [isCorrecting, setCorrecting] = useState(false);
   const canCorrect = !movement.reversesId && !movement.reversedById && (isManager || movement.userId === userId);
   return (
@@ -121,7 +122,7 @@ export function MovementText({ movement, userId, showItem = false }: { movement:
       </span>
       {showItem ? <> · <AppLink to={`items/${movement.itemId}`} className={`font-mono ${linkClass}`}>{movement.sku}</AppLink></> : null}
       <div className='text-xs leading-4 text-muted-foreground'>
-        <span title={new Date(movement.createdAt).toLocaleString()}>{formatWhen(movement.createdAt)}</span> · {movement.userName}
+        <span title={dates.full(movement.createdAt)}>{dates.when(movement.createdAt)}</span> · {movement.userName}
         {movement.reason && movement.reason !== 'Correction' ? <> · {movement.reason}</> : null}
         {movement.note ? <> · {movement.note}</> : null}
         {movement.reversedById ? <> · Corrected</> : null}

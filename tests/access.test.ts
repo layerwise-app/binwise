@@ -166,7 +166,8 @@ describe('invitations', () => {
 
     await ws.call('workspace.invite', { email: 'sam@example.com', role: 'manager' });
     const late = tokenOf(mails[1].text);
-    time.now += 7 * 86_400_000;
+    // Sent on June 1, so June 8 is the last day.
+    time.now = Date.UTC(2026, 5, 9);
     expect(await viewInvitation(db, late, time.now)).toEqual({ state: 'expired' });
     await expect(acceptInvitation(db, sam, late, time.now)).rejects.toThrow('expired');
   });

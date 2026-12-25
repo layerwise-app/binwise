@@ -2,6 +2,7 @@ import type { Database, SqlJsStatic } from 'sql.js';
 import { createWorkspace } from '~/core/accounts';
 import { callMethod, methods } from '~/core/api';
 import type { Context } from '~/core/context';
+import { localTimeZone } from '~/core/day';
 import type { Db, Row, SqlValue, Statement } from '~/core/db';
 import { setPhoto } from '~/core/services/items';
 import * as sample from '~/sample/pedal-and-post';
@@ -56,13 +57,13 @@ function fingerprint(text: string): number {
   return hash;
 }
 
-async function seed(db: Db, now: number): Promise<void> {
+async function seed(db: Db, now: number, timeZone: string): Promise<void> {
   await db.batch([{ sql: 'DELETE FROM workspace' }, { sql: 'DELETE FROM "user"' }]);
   const people = [tryUser, ...shop.people.map((name) => ({ id: name.toLowerCase().replace(/\W+/g, '-'), name, email: `${name.split(' ')[0].toLowerCase()}@pedalandpost.example` }))];
   await db.batch(people.map((person) => ({
     sql: 'INSERT INTO "user" (id, name, email, email_verified, created_at, updated_at) VALUES (?, ?, ?, 1, 0, 0)', params: [person.id, person.name, person.email]
   })));
-  const id = await createWorkspace(db, tryUser, shop.name, now);
+  const id = await createWorkspace(db, tryUser, shop.name, now, timeZone);
   await db.batch([
     { sql: 'PRAGMA defer_foreign_keys = ON' },
     { sql: 'UPDATE membership SET workspace_id = ?', params: [tryWorkspaceId] },
@@ -70,11 +71,12 @@ async function seed(db: Db, now: number): Promise<void> {
     ...people.slice(1).map((person, i) => ({
       sql: 'INSERT INTO membership (workspace_id, user_id, role, notify_low, created_at) VALUES (?, ?, ?, 0, ?)', params: [tryWorkspaceId, person.id, ['owner', 'manager', 'staff', 'staff'][i], now - (640 - i * 130) * 86_400_000]
     })),
-    ...sampleStatements(buildSample(tryWorkspaceId, '', now))
+    ...sampleStatements(buildSample(tryWorkspaceId, '', now, timeZone))
   ]);
 }
 
-export async function openTry(sql: SqlJsStatic, shelf: Shelf) {
+/** Try mode has one visitor, so its calendar follows their browser. */
+export async function openTry(sql: SqlJsStatic, shelf: Shelf, timeZone = localTimeZone()) {
   const saved = await shelf.load().catch(() => null);
   let raw = new sql.Database(saved ?? undefined);
   const version = fingerprint(JSON.stringify([Object.keys(migrations), sample]));
@@ -100,15 +102,17 @@ export async function openTry(sql: SqlJsStatic, shelf: Shelf) {
     for (const key of Object.keys(migrations).sort()) raw.exec(migrations[key]);
     raw.run(`PRAGMA user_version = ${version}`);
     raw.run('PRAGMA foreign_keys = ON');
-    await seed(wrap(raw), Date.now());
+    await seed(wrap(raw), Date.now(), timeZone);
     await saveNow();
   };
-  if (saved && isCurrent()) raw.run('PRAGMA foreign_keys = ON');
-  else await reset();
+  if (saved && isCurrent()) {
+    raw.run('PRAGMA foreign_keys = ON');
+    raw.run('UPDATE workspace SET time_zone = ?', [timeZone]);
+  } else await reset();
 
   const context = (): Context => ({
     db: wrap(raw), workspaceId: tryWorkspaceId, user: tryUser, role: 'owner', isTryMode: true,
-    now: () => Date.now(), origin: '',
+    now: () => Date.now(), timeZone, origin: '',
     sendMail: async () => ({ sent: false }),
     defer: (work) => void work.catch(() => undefined),
     files: {

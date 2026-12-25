@@ -32,8 +32,8 @@ export const openWorkspace = createServerFn({ method: 'GET' })
   }));
 
 export const addWorkspace = createServerFn({ method: 'POST' })
-  .validator(z.object({ name: z.string().max(200) }))
-  .handler(({ data }) => answer(async () => ({ id: await createWorkspace(d1, await requireUser(), data.name, Date.now()) })));
+  .validator(z.object({ name: z.string().max(200), timeZone: z.string().max(60) }))
+  .handler(({ data }) => answer(async () => ({ id: await createWorkspace(d1, await requireUser(), data.name, Date.now(), data.timeZone) })));
 
 export const getInvitation = createServerFn({ method: 'GET' })
   .validator(z.object({ token: z.string().max(100) }))

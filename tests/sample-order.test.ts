@@ -2,7 +2,7 @@ import { expect, test } from 'vitest';
 import { buildSample } from '~/sample/simulate';
 
 test('the sample history is in time order and every shelf adds up step by step', () => {
-  const { movement } = buildSample('w', '', new Date(2026, 5, 17, 14, 30).getTime());
+  const { movement } = buildSample('w', '', Date.UTC(2026, 5, 17, 14, 30), 'UTC');
   const last = new Map<string, number>();
   let time = 0;
   for (const row of movement) {

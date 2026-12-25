@@ -74,6 +74,16 @@ tests/         The same rules on an in-memory SQLite.
 
 **Reorder amounts** are: use per day over the last 90 days × (supplier's days to deliver + 14), plus the minimum, minus what's here and on order, rounded up to the pack size. The Reorder page shows that sum for every item.
 
+### Days and time zones
+
+**The workspace's time zone sets its calendar day**, for everyone in it, wherever they or the server are. A new workspace takes the time zone of its creator's browser, or UTC if that's unknown, and managers can change it in Settings. Try mode uses the visitor's browser time zone.
+
+- **An order is late from the day after its expected date.** Due today is on time all day. Days late is the difference between the two calendar dates, never a number of hours. `daysLate` in `src/core/day.ts` is the only place this is worked out; Overview, the order list, the order page and the CSV export all show its result.
+- **Expected dates are calendar dates** (`2026-12-25`), so changing the time zone doesn't move them. Marking an order as sent adds the supplier's days to deliver to today's date.
+- **Things that happened are moments**, such as movements, counts and received orders. Screens show them in the workspace's time zone, including "Yesterday". Exports write them with its offset, like `2026-12-25T09:40:00+08:00`.
+- **Invitations** work through the end of the seventh day after they're sent, and the daily email limits start again at midnight, both in the workspace's time zone.
+- **The 90 days behind reorder amounts and the stock chart** are a rolling window of hours, not calendar days.
+
 **Photos** are private files in Layerwise Storage, resized in the browser before upload. **Email** goes through Layerwise Email: invitations, and one low-stock notice per item until it recovers, to people who turned it on, at most 50 a day per workspace. In the local preview, email lands in Email → Local. **Camera frames** are read on the device by the browser's barcode reader, or by the bundled [zxing-wasm](https://github.com/Sec-ant/zxing-wasm) (MIT) where there is none, such as on iPhones.
 
 To change a table, edit `src/db/schema.ts`, then run `pnpm db:generate --name what_changed` and `pnpm db:migrate`.

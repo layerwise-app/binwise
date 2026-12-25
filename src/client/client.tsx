@@ -5,6 +5,7 @@ import type { Input, MethodName, Output } from '~/core/api';
 import type { Role } from '~/core/context';
 import { AppError, messageOf } from '~/core/errors';
 import { newId } from '~/core/ids';
+import { datesIn } from './format';
 
 /** What the screens talk to: the server, or the database in this browser. */
 export type Client = {
@@ -12,6 +13,8 @@ export type Client = {
   workspaceId: string;
   name: string;
   currency: string;
+  /** The workspace's calendar: every day and time on screen uses it. */
+  timeZone: string;
   role: Role;
   user: { id: string; name: string; email: string };
   call: <Name extends MethodName>(name: Name, input: Input<Name>) => Promise<Output<Name>>;
@@ -28,6 +31,9 @@ export function useClient(): Client {
   if (!client) throw new Error('This component needs a ClientProvider.');
   return client;
 }
+
+/** Writes days and times in the workspace's time zone. */
+export const useDates = () => datesIn(useClient().timeZone);
 
 export function useCan(role: Role): boolean {
   const order: Role[] = ['staff', 'manager', 'owner'];

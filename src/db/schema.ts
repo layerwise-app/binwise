@@ -94,6 +94,8 @@ export const workspace = sqliteTable('workspace', {
   id: text('id').primaryKey(),
   name: text('name').notNull(),
   currency: text('currency').notNull().default('USD'),
+  /** Decides when a calendar day starts, for everyone in the workspace. */
+  timeZone: text('time_zone').notNull().default('UTC'),
   createdBy: text('created_by').references(() => user.id, {
     onDelete: 'set null'
   }),
@@ -317,7 +319,8 @@ export const purchaseOrder = sqliteTable(
     createdBy: text('created_by').notNull(),
     createdAt: integer('created_at').notNull(),
     sentAt: integer('sent_at'),
-    expectedAt: integer('expected_at'),
+    /** A calendar day such as 2026-12-25, not a moment. */
+    expectedOn: text('expected_on'),
     receivedAt: integer('received_at')
   },
   (table) => [

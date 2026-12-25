@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
-import { useAct, useCan, useClient, useRead } from '~/client/client';
+import { useAct, useCan, useClient, useDates, useRead } from '~/client/client';
 import { qty as csvQty, saveCsv } from '~/client/exports';
-import { formatWhen, plural } from '~/client/format';
+import { plural } from '~/client/format';
 import { Drawing } from '~/components/Drawing';
 import { Button } from '~/components/ui/button';
 import type { Output } from '~/core/api';
@@ -85,6 +85,7 @@ function CountLine({ countId, line }: { countId: string; line: Line }) {
 
 function Review({ count }: { count: CountData }) {
   const client = useClient();
+  const dates = useDates();
   const isManager = useCan('manager');
   const { act, isBusy } = useAct();
   const [showAll, setShowAll] = useState(false);
@@ -95,9 +96,9 @@ function Review({ count }: { count: CountData }) {
   const isPosted = count.status === 'posted';
   return (
     <Page title={<><Back />Count {count.number}<span className='ml-3 text-base font-normal text-muted-foreground'>{count.name}</span></>}
-      note={isPosted ? `Posted ${formatWhen(count.postedAt!)}. ${plural(different.length, 'difference')}.` : `${plural(different.length, 'difference')} in ${plural(count.lines.length - skipped, 'counted line')}${skipped ? `. ${plural(skipped, 'line')} not counted, so they stay as they are.` : ''}`}
+      note={isPosted ? `Posted ${dates.when(count.postedAt!)}. ${plural(different.length, 'difference')}.` : `${plural(different.length, 'difference')} in ${plural(count.lines.length - skipped, 'counted line')}${skipped ? `. ${plural(skipped, 'line')} not counted, so they stay as they are.` : ''}`}
       actions={<>
-        <Button variant='outline' onClick={() => saveCsv(`count-${count.number}`, ['Bin', 'SKU', 'Name', 'Expected', 'Counted', 'Difference', 'Unit', 'Counted by'], count.lines.map((l) => [l.bin, l.sku, l.name, l.expected === null ? null : csvQty(l.expected), l.counted === null ? null : csvQty(l.counted), l.counted === null ? null : csvQty(l.counted - l.expected!), l.unit, l.countedBy]))}>Export CSV</Button>
+        <Button variant='outline' onClick={() => saveCsv(client, `count-${count.number}`, ['Bin', 'SKU', 'Name', 'Expected', 'Counted', 'Difference', 'Unit', 'Counted by'], count.lines.map((l) => [l.bin, l.sku, l.name, l.expected === null ? null : csvQty(l.expected), l.counted === null ? null : csvQty(l.counted), l.counted === null ? null : csvQty(l.counted - l.expected!), l.unit, l.countedBy]))}>Export CSV</Button>
         {isManager && !isPosted ? <>
           <Button variant='outline' disabled={isBusy} onClick={() => void act('counts.reopen', { id: count.id })}>Count again</Button>
           <Button disabled={isBusy} onClick={async () => { const result = await act('counts.post', { id: count.id }); if (result) toast(result.changed ? `Posted ${plural(result.changed, 'difference')} as movements.` : 'Posted. Everything matched.'); }}>{different.length ? `Post ${plural(different.length, 'difference')}` : 'Close the count'}</Button>

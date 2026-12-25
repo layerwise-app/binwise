@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { useAct, useCan, useRead } from '~/client/client';
+import { useAct, useCan, useClient, useDates, useRead } from '~/client/client';
 import { date, saveCsv } from '~/client/exports';
-import { formatDay, plural } from '~/client/format';
+import { plural } from '~/client/format';
 import { Button } from '~/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '~/components/ui/dialog';
 import type { ScreenProps } from '../App';
@@ -12,13 +12,15 @@ import { AppLink, Await, Empty, Field, Loading, Page, Signal, Tabs } from '../ui
 const statusNames = { counting: 'Counting', review: 'Ready for review', posted: 'Posted' };
 
 export default function Counts({ search }: ScreenProps) {
+  const client = useClient();
+  const dates = useDates();
   const isManager = useCan('manager');
   const go = useAppNavigate();
   const query = useRead('counts.list', {});
   const isStarting = isManager && (search.new === 'yes' || Boolean(search.bin));
   return (
     <Page title='Counts' note='Count what’s really there, then post the differences.' actions={<>
-      {query.data?.length ? <Button variant='outline' onClick={() => saveCsv('counts', ['Number', 'Name', 'Status', 'Bins', 'Lines', 'Counted', 'Differences', 'Started', 'Posted', 'Started by'], query.data!.map((c) => [c.number, c.name, statusNames[c.status], c.bins, c.lines, c.counted, c.differences, date(c.createdAt), date(c.postedAt), c.createdBy]))}>Export CSV</Button> : null}
+      {query.data?.length ? <Button variant='outline' onClick={() => saveCsv(client, 'counts', ['Number', 'Name', 'Status', 'Bins', 'Lines', 'Counted', 'Differences', 'Started', 'Posted', 'Started by'], query.data!.map((c) => [c.number, c.name, statusNames[c.status], c.bins, c.lines, c.counted, c.differences, date(client, c.createdAt), date(client, c.postedAt), c.createdBy]))}>Export CSV</Button> : null}
       {isManager ? <Button onClick={() => void go('counts', { new: 'yes' })}>New count</Button> : null}
     </>}>
       <Await query={query}>{(counts) => counts.length === 0 ? (
@@ -33,7 +35,7 @@ export default function Counts({ search }: ScreenProps) {
               <td className='hidden sm:table-cell'>{statusNames[count.status]}</td>
               <td className='num'>{count.counted} / {count.lines}</td>
               <td className='num'>{count.differences === null ? <span className='text-muted-foreground'>hidden</span> : count.status === 'review' && count.differences > 0 ? <Signal>{count.differences}</Signal> : count.differences}</td>
-              <td className='hidden pl-10! text-muted-foreground md:table-cell'>{formatDay(count.createdAt)}, {count.createdBy}</td>
+              <td className='hidden pl-10! text-muted-foreground md:table-cell'>{dates.day(count.createdAt)}, {count.createdBy}</td>
             </tr>
           ))}</tbody>
         </table>

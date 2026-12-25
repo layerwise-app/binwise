@@ -44,14 +44,14 @@ export function addUser(db: ReturnType<typeof testDb>, id: string): TestUser {
   return user;
 }
 
-export function setup() {
+export function setup(timeZone = 'UTC') {
   const db = testDb();
   const mails: Mail[] = [];
   const removed: string[] = [];
   const pending: Promise<unknown>[] = [];
   const time = { now: Date.UTC(2026, 5, 1, 12) };
   const context = (user: TestUser, workspaceId: string, role: Role): Context => ({
-    db, workspaceId, user, role, now: () => time.now, origin: 'https://binwise.test',
+    db, workspaceId, user, role, now: () => time.now, timeZone, origin: 'https://binwise.test',
     sendMail: async (mail) => { mails.push(mail); return { sent: true }; },
     defer: (work) => { pending.push(work); },
     files: {
@@ -71,7 +71,7 @@ export function setup() {
       }, { ctx });
   };
   const workspace = async (owner: TestUser, name = 'Test stock') => {
-    const id = await createWorkspace(db, owner, name, time.now);
+    const id = await createWorkspace(db, owner, name, time.now, timeZone);
     return { id, call: as(owner, id, 'owner') };
   };
   return { db, mails, removed, time, as, workspace };

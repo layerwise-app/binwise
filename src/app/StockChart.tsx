@@ -1,11 +1,14 @@
 import { useId, useState } from 'react';
-import { formatDay, formatWhen } from '~/client/format';
+import { useClient, useDates } from '~/client/client';
+import { addDays, dayOf } from '~/core/day';
 import { formatDelta, formatQty } from '~/core/qty';
 import { useWidth } from './ui';
 
 /** Stock over 90 days as a stepped line, because counts jump rather than slope. */
 export function StockChart({ onHand, minQty, unit, since, history }: { onHand: number; minQty: number; unit: string; since: number; history: { at: number; delta: number }[] }) {
   const titleId = useId();
+  const { timeZone } = useClient();
+  const dates = useDates();
   const [hover, setHover] = useState<number | null>(null);
   const [now] = useState(() => Date.now());
   const { ref, width } = useWidth(960);
@@ -45,7 +48,7 @@ export function StockChart({ onHand, minQty, unit, since, history }: { onHand: n
           </g>
         ))}
         {[90, 60, 30, 0].map((ago) => (
-          <text key={ago} x={x(now - ago * 86_400_000)} y={height - 6} textAnchor={ago === 90 ? 'start' : ago === 0 ? 'end' : 'middle'} fontSize='11.5' fill='var(--muted-foreground)'>{ago === 0 ? 'Today' : formatDay(now - ago * 86_400_000)}</text>
+          <text key={ago} x={x(now - ago * 86_400_000)} y={height - 6} textAnchor={ago === 90 ? 'start' : ago === 0 ? 'end' : 'middle'} fontSize='11.5' fill='var(--muted-foreground)'>{ago === 0 ? 'Today' : dates.day(addDays(dayOf(now, timeZone), -ago))}</text>
         ))}
         {minQty > 0 ? (
           <g>
@@ -58,7 +61,7 @@ export function StockChart({ onHand, minQty, unit, since, history }: { onHand: n
       </svg>
       </div>
       <figcaption className='min-h-5 text-xs text-muted-foreground'>
-        {active ? <>{hover === 0 ? formatDay(active.at) : formatWhen(active.at)}: <span className='font-mono text-foreground'>{formatQty(active.qty)} {unit}</span>{active.delta ? ` (${formatDelta(active.delta)})` : ''}</> : 'Point at the line to read a day.'}
+        {active ? <>{hover === 0 ? dates.day(active.at) : dates.when(active.at)}: <span className='font-mono text-foreground'>{formatQty(active.qty)} {unit}</span>{active.delta ? ` (${formatDelta(active.delta)})` : ''}</> : 'Point at the line to read a day.'}
       </figcaption>
     </figure>
   );
