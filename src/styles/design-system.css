@@ -1,84 +1,97 @@
 /*
- * Design system: colors, fonts, spacing, radius, and shadows for this project.
- * Managed by Layerwise when the project uses a team design system; updates
- * replace this file. Put project-specific overrides in app.css.
+ * Binwise design system: a parts catalog. White paper and cool pale gray, black
+ * ink, thin rules, square corners. Safety orange (`--signal`) marks only what
+ * needs action, never decoration. Every color, font and radius starts here.
  */
 
-@import '@fontsource-variable/outfit';
+@import './fonts.css';
 
 :root {
-  --font-body: 'Outfit Variable', sans-serif;
-  --font-display: 'Outfit Variable', sans-serif;
-  --font-code: ui-monospace, SFMono-Regular, Menlo, monospace;
+  --font-body: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+  /* Narrow, for SKUs, codes and counts. */
+  --font-code: 'Iosevka Charon Mono', ui-monospace, Menlo, monospace;
   --font-size: 1rem;
   --font-weight-body: 400;
-  --font-weight-heading: 600;
+  --font-weight-heading: 640;
   --letter-spacing: 0em;
-  --background: oklch(1 0 0);
-  --foreground: oklch(0.145 0 0);
-  --card: oklch(1 0 0);
-  --card-foreground: oklch(0.145 0 0);
-  --popover: oklch(1 0 0);
-  --popover-foreground: oklch(0.145 0 0);
-  --primary: oklch(50% 0.134 242.749);
-  --primary-foreground: #fff;
-  --secondary: oklch(0.97 0 0);
-  --secondary-foreground: oklch(0.205 0 0);
-  --muted: oklch(0.97 0 0);
-  --muted-foreground: oklch(0.556 0 0);
-  --accent: oklch(0.97 0 0);
-  --accent-foreground: oklch(0.205 0 0);
-  --destructive: oklch(0.577 0.245 27.325);
-  --border: oklch(0.922 0 0);
-  --input: oklch(0.922 0 0);
-  --ring: oklch(0.708 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --radius: 0.625rem;
+
+  --background: #ffffff;
+  --foreground: #0c0f12;
+  --card: #ffffff;
+  --card-foreground: #0c0f12;
+  --popover: #ffffff;
+  --popover-foreground: #0c0f12;
+  --primary: #0c0f12;
+  --primary-foreground: #ffffff;
+  --secondary: #eceff2;
+  --secondary-foreground: #0c0f12;
+  --muted: #f3f5f7;
+  --muted-foreground: #55606a;
+  --accent: #e8ecef;
+  --accent-foreground: #0c0f12;
+  --destructive: #b42318;
+  /* Thin rules between rows, and stronger ones around fields and groups. */
+  --border: #d8dde2;
+  --input: #8a949d;
+  --rule-strong: #0c0f12;
+  --ring: #0c0f12;
+
+  /* Needs action: always black text on the orange, or the darker orange as text. */
+  --signal: #ff5c00;
+  --signal-foreground: #0c0f12;
+  --signal-text: #b83f00;
+  /* How full a shelf is on the map. */
+  --stock: #c9d1d8;
+  --stock-line: #7b8791;
+
+  --chart-1: #0c0f12;
+  --chart-2: #55606a;
+  --chart-3: #8a949d;
+  --chart-4: #b5bec6;
+  --chart-5: #d8dde2;
+  --radius: 0.125rem;
   --spacing: 0.25rem;
-  --sidebar: oklch(0.985 0 0);
-  --sidebar-foreground: oklch(0.145 0 0);
-  --sidebar-primary: oklch(50% 0.134 242.749);
-  --sidebar-primary-foreground: #fff;
-  --sidebar-accent: oklch(0.97 0 0);
-  --sidebar-accent-foreground: oklch(0.205 0 0);
-  --sidebar-border: oklch(0.922 0 0);
-  --sidebar-ring: oklch(0.708 0 0);
+
+  --shadow-xs: 0 0 0 0 transparent;
+  --shadow-sm: 0 0 0 0 transparent;
+  --shadow-md: 0 6px 18px -6px rgb(12 15 18 / 0.22);
+  --shadow-lg: 0 14px 36px -10px rgb(12 15 18 / 0.28);
 }
 
 .dark {
-  --background: oklch(0.145 0 0);
-  --foreground: oklch(0.985 0 0);
-  --card: oklch(0.205 0 0);
-  --card-foreground: oklch(0.985 0 0);
-  --popover: oklch(0.205 0 0);
-  --popover-foreground: oklch(0.985 0 0);
-  --primary: oklch(74.6% 0.16 232.661);
-  --primary-foreground: oklch(29.3% 0.066 243.157);
-  --secondary: oklch(0.269 0 0);
-  --secondary-foreground: oklch(0.985 0 0);
-  --muted: oklch(0.269 0 0);
-  --muted-foreground: oklch(0.708 0 0);
-  --accent: oklch(0.269 0 0);
-  --accent-foreground: oklch(0.985 0 0);
-  --destructive: oklch(0.704 0.191 22.216);
-  --border: oklch(1 0 0 / 10%);
-  --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.556 0 0);
-  --chart-1: oklch(0.87 0 0);
-  --chart-2: oklch(0.556 0 0);
-  --chart-3: oklch(0.439 0 0);
-  --chart-4: oklch(0.371 0 0);
-  --chart-5: oklch(0.269 0 0);
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.985 0 0);
-  --sidebar-primary: oklch(74.6% 0.16 232.661);
-  --sidebar-primary-foreground: oklch(29.3% 0.066 243.157);
-  --sidebar-accent: oklch(0.269 0 0);
-  --sidebar-accent-foreground: oklch(0.985 0 0);
-  --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.556 0 0);
+  --background: #0f1214;
+  --foreground: #eef1f3;
+  --card: #0f1214;
+  --card-foreground: #eef1f3;
+  --popover: #15191c;
+  --popover-foreground: #eef1f3;
+  --primary: #eef1f3;
+  --primary-foreground: #0c0f12;
+  --secondary: #23292d;
+  --secondary-foreground: #eef1f3;
+  --muted: #171c1f;
+  --muted-foreground: #a0abb4;
+  --accent: #23292d;
+  --accent-foreground: #eef1f3;
+  --destructive: #ff8a7a;
+  --border: #2b3237;
+  --input: #69757e;
+  --rule-strong: #cfd6db;
+  --ring: #eef1f3;
+
+  --signal: #ff6b14;
+  --signal-foreground: #0c0f12;
+  --signal-text: #ff8b45;
+  --stock: #3a444b;
+  --stock-line: #7d8992;
+
+  --chart-1: #eef1f3;
+  --chart-2: #a0abb4;
+  --chart-3: #69757e;
+  --chart-4: #465058;
+  --chart-5: #2b3237;
+
+  --shadow-md: 0 6px 18px -6px rgb(0 0 0 / 0.7);
+  --shadow-lg: 0 14px 36px -10px rgb(0 0 0 / 0.8);
 }

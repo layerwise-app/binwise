@@ -6,6 +6,8 @@ import { emailOTP } from 'better-auth/plugins/email-otp';
 import { tanstackStartCookies } from 'better-auth/tanstack-start';
 import { db } from '~/db';
 import * as schema from '~/db/schema';
+import { createWorkspace, firstWorkspaceName } from '~/core/accounts';
+import { d1 } from '~/server/d1';
 import { sendAuthEmail } from '~/lib/auth-email';
 import { verifyImportedPassword } from '~/lib/imported-password';
 
@@ -23,6 +25,16 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     password: { verify: verifyImportedPassword }
+  },
+  databaseHooks: {
+    user: {
+      create: {
+        // A new account gets a workspace, however the person signed up.
+        async after(user) {
+          await createWorkspace(d1, user, firstWorkspaceName(user), Date.now());
+        }
+      }
+    }
   },
   plugins: [
     emailOTP({

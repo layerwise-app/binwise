@@ -23,11 +23,12 @@ type Site = {
 
 /** What search engines and link previews read about this site. */
 export const site: Site = {
-  name: 'My App',
-  description: 'Built with Layerwise',
+  name: 'Binwise',
+  description:
+    'Stock tracking for shops, workshops and small warehouses: what you have, which shelf it’s on, who moved it and what to reorder.',
   url: '',
-  image: '',
-  imageAlt: '',
+  image: '/og-image.png',
+  imageAlt: 'The Binwise shelf map with one bin lit up and its count changing from 13 to 9',
   googleSiteVerification: ''
 };
 

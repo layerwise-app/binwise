@@ -1,135 +1,46 @@
-import { useState } from 'react';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useMutation } from '@tanstack/react-query';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { useState } from 'react';
+import { Field, linkClass } from '~/app/ui';
+import { AuthPage } from '~/components/Site';
+import { Button } from '~/components/ui/button';
+import { afterSignIn, authMessage, readInvite } from '~/lib/after-sign-in';
 import { track } from '~/lib/analytics';
 import { authClient } from '~/lib/auth-client';
-import { Button } from '~/components/ui/button';
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle
-} from '~/components/ui/card';
-import { Input } from '~/components/ui/input';
-import { Label } from '~/components/ui/label';
 import { seo } from '~/utils/seo';
 
 export const Route = createFileRoute('/sign-up')({
+  validateSearch: readInvite,
   head: () => seo({ title: 'Create an account', noindex: true }),
   component: SignUpPage
 });
 
 function SignUpPage() {
   const navigate = useNavigate();
+  const { invite } = Route.useSearch();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const passwordsMatch = password === confirmPassword;
-
   const signUp = useMutation({
     mutationFn: async () => {
-      const { error } = await authClient.signUp.email({
-        name,
-        email,
-        password
-      });
-      if (error) throw new Error(error.message ?? 'Failed to create account');
+      const { error } = await authClient.signUp.email({ name, email, password });
+      if (error) throw new Error(authMessage(error, 'The account couldn\u2019t be created. Try again.'));
     },
     onSuccess: () => {
       track('signup_completed', { method: 'password' });
-      return navigate({ to: '/dashboard' });
+      return navigate(afterSignIn(invite));
     }
   });
-
   return (
-    <div className='flex min-h-svh items-center justify-center p-4'>
-      <Card className='w-full max-w-sm'>
-        <CardHeader>
-          <CardTitle>Create an account</CardTitle>
-          <CardDescription>
-            Sign up with your email and password.
-          </CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form
-            className='flex flex-col gap-4'
-            onSubmit={(event) => {
-              event.preventDefault();
-              if (!passwordsMatch) return;
-              signUp.mutate();
-            }}
-          >
-            <div className='flex flex-col gap-2'>
-              <Label htmlFor='name'>Name</Label>
-              <Input
-                id='name'
-                autoComplete='name'
-                required
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </div>
-            <div className='flex flex-col gap-2'>
-              <Label htmlFor='email'>Email</Label>
-              <Input
-                id='email'
-                type='email'
-                autoComplete='email'
-                required
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </div>
-            <div className='flex flex-col gap-2'>
-              <Label htmlFor='password'>Password</Label>
-              <Input
-                id='password'
-                type='password'
-                autoComplete='new-password'
-                minLength={8}
-                required
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-              />
-            </div>
-            <div className='flex flex-col gap-2'>
-              <Label htmlFor='confirm-password'>Confirm password</Label>
-              <Input
-                id='confirm-password'
-                type='password'
-                autoComplete='new-password'
-                minLength={8}
-                required
-                aria-invalid={confirmPassword ? !passwordsMatch : undefined}
-                value={confirmPassword}
-                onChange={(event) => setConfirmPassword(event.target.value)}
-              />
-              {confirmPassword && !passwordsMatch ? (
-                <p className='text-sm text-destructive'>
-                  Passwords do not match.
-                </p>
-              ) : null}
-            </div>
-            {signUp.error ? (
-              <p className='text-sm text-destructive'>{signUp.error.message}</p>
-            ) : null}
-            <Button
-              type='submit'
-              disabled={!passwordsMatch || signUp.isPending}
-            >
-              {signUp.isPending ? 'Creating account…' : 'Create account'}
-            </Button>
-            <p className='text-center text-sm text-muted-foreground'>
-              Already have an account?{' '}
-              <Link to='/sign-in' className='underline'>
-                Sign in
-              </Link>
-            </p>
-          </form>
-        </CardContent>
-      </Card>
-    </div>
+    <AuthPage title='Create an account' text={invite ? 'Use the address your invitation was sent to.' : 'You start with an empty workspace of your own.'} drawing='cassette' plate='Cassette, 11-speed, 11–32'>
+      <form className='space-y-4' onSubmit={(event) => { event.preventDefault(); signUp.mutate(); }}>
+        <Field label='Name' hint='Shown next to the movements you record.'>{(id, hint) => <input id={id} aria-describedby={hint} autoComplete='name' autoFocus required maxLength={80} className='field h-11' value={name} onChange={(event) => setName(event.target.value)} />}</Field>
+        <Field label='Email'>{(id) => <input id={id} type='email' autoComplete='email' required className='field h-11' value={email} onChange={(event) => { setEmail(event.target.value); signUp.reset(); }} />}</Field>
+        <Field label='Password' hint='At least 8 characters.'>{(id, hint) => <input id={id} aria-describedby={hint} type='password' autoComplete='new-password' minLength={8} maxLength={128} required className='field h-11' value={password} onChange={(event) => { setPassword(event.target.value); signUp.reset(); }} />}</Field>
+        {signUp.error ? <p role='alert' className='text-sm text-destructive'>{signUp.error.message}</p> : null}
+        <Button type='submit' size='lg' className='w-full' disabled={signUp.isPending}>{signUp.isPending ? 'Creating it…' : 'Create account'}</Button>
+      </form>
+      <p className='mt-6 text-sm text-muted-foreground'>Already have one? <Link to='/sign-in' search={{ invite }} className={`text-foreground ${linkClass}`}>Sign in</Link></p>
+    </AuthPage>
   );
 }
